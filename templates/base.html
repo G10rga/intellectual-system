@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="ka">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{{ title }} · გადინების ლაბორატორია</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+  <a class="skip-link" href="#main">შინაარსზე გადასვლა</a>
+  <header class="top"><a class="wordmark" href="{{ url_for('overview') }}">გადინების ლაბორატორია</a></header>
+  <nav class="nav" aria-label="მთავარი მენიუ">
+    {% for endpoint, label in [('overview', 'მიმოხილვა'), ('predict', 'პროგნოზი'), ('segments', 'სეგმენტები'), ('simulation', 'სიმულაცია')] %}
+    <a href="{{ url_for(endpoint) }}"{% if request.endpoint == endpoint %} aria-current="page"{% endif %}>{{ label }}</a>
+    {% endfor %}
+  </nav>
+  <main id="main" class="sheet" tabindex="-1">
+    <div class="content">
+      <header class="page-heading">
+        <h1>{{ title }}</h1>
+        {% block page_intro %}{% endblock %}
+      </header>
+      {% block content %}{% endblock %}
+    </div>
+  </main>
+</body>
+</html>

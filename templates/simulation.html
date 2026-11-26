@@ -1,0 +1,161 @@
+{% extends "base.html" %}
+{% block page_intro %}
+<p class="intro">შეადარეთ შენარჩუნების სამი მოქმედება, გამოსცადეთ არჩევანი და დააკვირდით, როგორ სწავლობს სისტემა მიღებული ჯილდოებიდან.</p>
+{% endblock %}
+{% block content %}
+{% set last = current.last %}
+<section class="lab-status" aria-label="სიმულაციის მდგომარეობა">
+  <dl class="lab-status-values">
+    <div><dt>აბონენტი</dt><dd>{{ current.episode }}</dd></div>
+    <div><dt>ნაბიჯი</dt><dd>{{ current.turn }}</dd></div>
+    <div><dt>გადინების რისკი</dt><dd>{{ state_names[current.state] if current.state else 'ეპიზოდი დასრულდა' }}</dd></div>
+  </dl>
+  <form method="post">
+    <button type="submit" name="action" value="reset" class="secondary" aria-describedby="reset-note">თავიდან დაწყება</button>
+    <small class="meta" id="reset-note">ასუფთავებს Q-ცხრილს და ისტორიას</small>
+  </form>
+</section>
+
+<div class="lab-workspace">
+  <section class="panel lab-decisions" id="simulation-actions" aria-labelledby="decision">
+    <h2 id="decision">რა მოქმედებას აირჩევთ?</h2>
+    {% if error %}<p class="error" role="alert">{{ error }}</p>{% endif %}
+    {% if current.state %}
+    <p id="assumptions" class="panel-help">ეს არის სავარჯიშოს ალბათობები და ფასები. აირჩიეთ მხოლოდ ერთი მოქმედება და შემდეგ გაუშვით ნაბიჯი.</p>
+    <form method="post" aria-describedby="assumptions">
+      <fieldset class="lab-options" aria-label="შენარჩუნების მოქმედება">
+      {% for action in actions %}
+        {% set estimate = outlook[action] %}
+        <div class="lab-choice">
+          <label for="choice-{{ action }}" class="lab-choice-label">
+            <input type="radio" id="choice-{{ action }}" name="action" value="{{ action }}" required aria-describedby="outlook-{{ action }}">
+            <span>{{ action_names[action] }}</span>
+          </label>
+          <dl id="outlook-{{ action }}" class="lab-outlook">
+            <div class="lab-chance">
+              <dt>დარჩენის შანსი</dt><dd>{{ '%.0f%%'|format(100 * estimate.stay) }}</dd>
+            </div>
+            <div class="lab-chance-bar" aria-hidden="true">
+              <meter tabindex="-1" min="0" max="1" value="{{ estimate.stay }}"></meter>
+            </div>
+            <div><dt>წასვლის შანსი</dt><dd>{{ '%.0f%%'|format(100 * estimate.leave) }}</dd></div>
+            <div><dt>მოქმედების ფასი</dt><dd>{{ '%.2f'|format(estimate.cost) }}</dd></div>
+            <div><dt>საშ. ჯილდო</dt><dd>{{ '%+.2f'|format(estimate.expected_reward) }}</dd></div>
+            <div><dt>რისკი თუ დარჩა</dt><dd>{{ state_names[estimate.state_if_retained] }}</dd></div>
+          </dl>
+        </div>
+      {% endfor %}
+      </fieldset>
+      <div class="lab-submit">
+        <button type="submit">ნაბიჯის გაშვება</button>
+        <p class="meta lab-comparison">ამ ნაბიჯზე უდიდესი საშუალო ჯილდო აქვს მოქმედებას „{{ action_names[best] }}“ ({{ '%+.2f'|format(outlook[best].expected_reward) }}).</p>
+      </div>
+    </form>
+    <details class="lab-detail">
+      <summary>როგორ ითვლება საშუალო ჯილდო?</summary>
+      <p>დარჩენის შანსი გაამრავლეთ +1-ზე, წასვლის შანსი −1-ზე, შეკრიბეთ და გამოაკელით ფასი. ეს ერთი ნაბიჯის მაჩვენებელია. Q-მნიშვნელობა მომავალ ნაბიჯებსაც მოიცავს.</p>
+    </details>
+    {% else %}
+    <p>აბონენტი წავიდა. ახალი აბონენტი საშუალო რისკიდან დაიწყებს. დაგროვილი Q-მნიშვნელობები და ცდები გაგრძელდება.</p>
+    <form method="post"><button type="submit" name="action" value="new_episode">ახალი აბონენტი</button></form>
+    {% endif %}
+  </section>
+
+  <div class="lab-side">
+    <section class="panel lab-result" id="simulation-result" aria-labelledby="last-update">
+      <h2 id="last-update">ნაბიჯის შედეგი</h2>
+      {% if last %}
+      <p class="lab-outcome {{ 'lab-stayed' if last.retained else 'lab-left' }}">{{ 'აბონენტი დარჩა' if last.retained else 'აბონენტი წავიდა' }}</p>
+      <p class="meta">{{ action_names[last.action] }} · რისკი: {{ state_names[last.state] }} → {{ state_names[last.next_state] if last.retained else 'დასრულდა' }}</p>
+      <dl class="values lab-result-values">
+        <div><dt>საშუალო ჯილდო არჩევამდე</dt><dd>{{ '%+.2f'|format(previous.expected_reward) }}</dd></div>
+        <div><dt>მიღებული ჯილდო</dt><dd>{{ '+1' if last.retained else '−1' }} − {{ '%.2f'|format(previous.cost) }} = {{ '%+.2f'|format(last.reward) }}</dd></div>
+        <div><dt>Q-მნიშვნელობა</dt><dd>{{ '%.3f'|format(last.old) }} → {{ '%.3f'|format(last.updated) }}</dd></div>
+      </dl>
+      <details class="lab-detail">
+        <summary>Q-მნიშვნელობის გამოთვლა</summary>
+        <p>Q′ = {{ '%.3f'|format(last.old) }} + {{ alpha }} × ({{ '%+.2f'|format(last.reward) }} + {{ gamma }} × {{ '%.3f'|format(last.future) }} − {{ '%.3f'|format(last.old) }})</p>
+      </details>
+      <a class="tool-link" href="#simulation-actions">{{ 'შემდეგი არჩევანი' if current.state else 'ახალ აბონენტზე გადასვლა' }} <span aria-hidden="true">↑</span></a>
+      {% else %}
+      <p>ნაბიჯის გაშვების შემდეგ აქ გამოჩნდება შედეგი, მიღებული ჯილდო და Q-მნიშვნელობის ცვლილება.</p>
+      <dl class="values lab-result-values">
+        <div><dt>აბონენტი რჩება</dt><dd>+1 − ფასი</dd></div>
+        <div><dt>აბონენტი მიდის</dt><dd>−1 − ფასი</dd></div>
+      </dl>
+      {% endif %}
+    </section>
+
+    <section class="panel lab-history" aria-labelledby="history-heading">
+      <h2 id="history-heading">ბოლო ხუთი ნაბიჯი</h2>
+      {% if current.history %}
+      <ol class="lab-history-list" role="list" reversed>
+        {% for entry in current.history|reverse %}
+        <li>
+          <div><strong>{{ action_names[entry.action] }}</strong><small class="meta">აბონენტი {{ entry.episode }} · ნაბიჯი {{ entry.turn }}</small></div>
+          <div><strong>{{ '%+.2f'|format(entry.reward) }}</strong><small class="meta">{{ 'დარჩა' if entry.retained else 'წავიდა' }}</small></div>
+        </li>
+        {% endfor %}
+      </ol>
+      {% else %}
+      <p class="panel-help">ცდების ისტორია პირველი ნაბიჯის შემდეგ გამოჩნდება.</p>
+      {% endif %}
+    </section>
+  </div>
+
+  <section class="panel lab-q" aria-labelledby="q-heading">
+    <h2 id="q-heading">რა ვისწავლეთ ამ ცდებიდან?</h2>
+    <p class="panel-help">Q-ცხრილი ადარებს მოსალოდნელ ჯილდოს მომავალ ნაბიჯებთან ერთად. იპოვეთ მიმდინარე რისკის რიგი. ტირე ნიშნავს, რომ მოქმედება ამ რისკზე ჯერ არ გამოგიცდიათ.</p>
+    <table role="table" aria-label="Q-მნიშვნელობები და ცდების რაოდენობა">
+      <thead><tr><th scope="col">რისკი</th><th scope="col">ფასდაკლება</th><th scope="col">შეტყობინება</th><th scope="col">გამოტოვება</th></tr></thead>
+      <tbody role="rowgroup">
+      {% for state in states %}
+        <tr role="row"{% if current.state == state %} class="q-current"{% endif %}>
+          <th scope="row" role="rowheader">{{ state_names[state] }}{% if current.state == state %}<small>მიმდინარე</small>{% endif %}</th>
+          {% for action in actions %}
+          {% set count = current.attempts[state][action] %}
+          {% set value = current['values'][state][action] %}
+          <td role="cell"{% if last and last.state == state and last.action == action %} class="updated"{% endif %}>
+            <span aria-hidden="true" class="lab-q-label">{{ action_names[action] }}</span>
+            <span class="lab-q-value">
+              {% if count or value %}
+              <strong>{{ '%.3f'|format(value) }}</strong>
+              {% if count %}<small>{{ count }} ცდა</small>{% endif %}
+              {% else %}
+              <span class="lab-untried">—</span>
+              {% endif %}
+            </span>
+          </td>
+          {% endfor %}
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </section>
+
+</div>
+
+<section class="lab-evidence" aria-labelledby="campaign-heading">
+  <div>
+    <h2 id="campaign-heading">რას აჩვენებს რეალური კამპანია?</h2>
+    <p>Orange Belgium-მა მაღალი რისკის აბონენტების გადინება ორი თვის განმავლობაში გაზომა. მონაცემებში კონტაქტზე გამოყოფას ერთი საერთო ნიშანი აქვს.</p>
+  </div>
+  <dl class="lab-campaign-rates">
+    {% for row in campaign %}
+    <div><dt>{{ row.label }}</dt><dd>{{ '%.2f%%'|format(100 * row.rate) }}</dd></div>
+    {% endfor %}
+  </dl>
+  <details class="lab-detail">
+    <summary>კამპანიის მონაცემები და დასკვნა</summary>
+    <table aria-labelledby="campaign-heading">
+      <thead><tr><th scope="col">ჯგუფი</th><th scope="col">აბონენტები</th><th scope="col">წავიდა</th><th scope="col">გადინება</th></tr></thead>
+      <tbody>
+      {% for row in campaign %}
+      <tr><th scope="row">{{ row.label }}</th><td>{{ row.customers }}</td><td>{{ row.churned }}</td><td>{{ '%.2f%%'|format(100 * row.rate) }}</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+    <p>კონტაქტზე გამოყოფილ ჯგუფში გადინება კონტროლთან შედარებით {{ '%.2f'|format((difference * 100)|abs) }} პროცენტული პუნქტით დაბალი იყო. 95%-იანი მიახლოებითი ინტერვალი ({{ '%+.2f'|format(interval[0] * 100) }}, {{ '%+.2f'|format(interval[1] * 100) }}) ნულსაც მოიცავს. ცალკეული მოქმედებების ეფექტის შესაფასებლად საჭიროა ცალკე ჯგუფების შედეგები. <a href="{{ campaign_source }}">კვლევა და კამპანიის მეთოდი</a></p>
+  </details>
+</section>
+{% endblock %}

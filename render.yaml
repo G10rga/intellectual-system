@@ -1,0 +1,17 @@
+services:
+  - type: web
+    name: intellectual-system
+    runtime: python
+    plan: free
+    buildCommand: pip install -r requirements-render.txt && python render_build.py
+    startCommand: gunicorn wsgi:app --bind 0.0.0.0:$PORT --workers 1 --threads 2 --timeout 120
+    healthCheckPath: /healthz
+    envVars:
+      - key: SECRET_KEY
+        generateValue: true
+      - key: MPLBACKEND
+        value: Agg
+      - key: OMP_NUM_THREADS
+        value: "1"
+      - key: OPENBLAS_NUM_THREADS
+        value: "1"

@@ -1,0 +1,64 @@
+{% extends "base.html" %}
+{% block page_intro %}
+<p class="intro overview-intro">ტელეკომის სასწავლო პროექტი. გაიგეთ, ვის ემუქრება სერვისის დატოვება, როგორ განსხვავდებიან აბონენტების ჯგუფები და რა ღირს მათი შენარჩუნების მცდელობა.</p>
+{% endblock %}
+{% block content %}
+<div class="overview-grid">
+  <section class="tool-guide" aria-labelledby="tool-guide-heading">
+    <h2 id="tool-guide-heading">რას შეგიძლიათ უპასუხოთ?</h2>
+
+    <article class="tool-entry">
+      <h3>ვინ შეიძლება წავიდეს?</h3>
+      <p>შეიყვანეთ ერთი აბონენტის ხუთი მახასიათებელი. გაწვრთნილი მოდელი გამოთვლის გადინების ალბათობას და 50%-იანი ზღვრის მიხედვით დაგიბრუნებთ პროგნოზს.</p>
+      <a class="tool-link" href="{{ url_for('predict') }}">გამოთვალეთ პროგნოზი <span aria-hidden="true">→</span></a>
+    </article>
+
+    <article class="tool-entry">
+      <h3>რომელი აბონენტები ჰგვანან ერთმანეთს?</h3>
+      <p>გაფილტრეთ სამი ჯგუფი ხანგრძლივობისა და თვიური გადასახადის მიხედვით. შეადარეთ ჯგუფების ზომა, პროფილი და დაფიქსირებული გადინება.</p>
+      <a class="tool-link" href="{{ url_for('segments') }}">გამოიკვლიეთ ჯგუფები <span aria-hidden="true">→</span></a>
+    </article>
+
+    <article class="tool-entry">
+      <h3>რის გამოცდას აქვს აზრი?</h3>
+      <p>შეადარეთ ფასდაკლება, შეტყობინება და გამოტოვება. ყოველი სიმულირებული შედეგის შემდეგ ნახეთ, როგორ იცვლება მოქმედების შეფასება.</p>
+      <a class="tool-link" href="{{ url_for('simulation') }}">გამოსცადეთ მოქმედება <span aria-hidden="true">→</span></a>
+    </article>
+  </section>
+
+  <aside class="overview-evidence" aria-labelledby="overview-evidence-heading">
+    {% if profiles %}
+    <h2 id="overview-evidence-heading">რა ჩანს მონაცემებში?</h2>
+    <p class="evidence-figure">{{ '%.1f%%'|format(highest_churn['Churn rate'] * 100) }}</p>
+    <p>ყველაზე მაღალი ისტორიული გადინება აქვს ჯგუფს {{ highest_churn.Segment }}. მის ცენტრში აბონენტი დაახლოებით {{ '%.0f'|format(highest_churn.tenure) }} თვეა სერვისზე და თვეში ${{ '%.0f'|format(highest_churn.MonthlyCharges) }}-ს იხდის.</p>
+    <dl class="overview-rates">
+      {% for row in profiles %}
+      <div>
+        <dt>ჯგუფი {{ row.Segment }}</dt>
+        <dd><meter class="segment-meter dot-{{ row.Segment }}" min="0" max="1" value="{{ row['Churn rate'] }}" aria-label="ჯგუფი {{ row.Segment }}, ისტორიული გადინება"></meter></dd>
+        <dd>{{ '%.1f%%'|format(row['Churn rate'] * 100) }}</dd>
+      </div>
+      {% endfor %}
+    </dl>
+    {% else %}
+    <h2 id="overview-evidence-heading">ჯგუფების შედეგები</h2>
+    <p>სეგმენტების სანახავად ჯერ გაუშვით პროექტის ნოუთბუქი. გაშვების ბრძანება სეგმენტების გვერდზეა მოცემული.</p>
+    {% endif %}
+    <a class="tool-link" href="{{ url_for('segments') }}">ჯგუფების სრული პროფილები <span aria-hidden="true">→</span></a>
+  </aside>
+</div>
+
+<section class="method-strip" aria-labelledby="sources-heading">
+  <h2 id="sources-heading">საიდან მოდის შედეგები?</h2>
+  <div class="explain-grid">
+    <div>
+      <h3>IBM · ისტორიული მონაცემები</h3>
+      <p>პროგნოზის მოდელი სწავლობს, ვინ დატოვა სერვისი. ჯგუფები იქმნება მხოლოდ ხანგრძლივობითა და თვიური გადასახადით. გადინების წილი ჯგუფებს შემდეგ ემატება. <a href="{{ telco_source }}">მონაცემთა წყარო</a></p>
+    </div>
+    <div>
+      <h3>Orange Belgium · კამპანიის შედეგები</h3>
+      <p>კამპანიის მონაცემები აჩვენებს, რამდენი აბონენტი წავიდა კონტაქტისთვის გამოყოფილ და საკონტროლო ჯგუფებში. სიმულაციის სამი მოქმედების ალბათობები სავარჯიშოსთვისაა შერჩეული. <a href="{{ campaign_source }}">კვლევის მეთოდი</a></p>
+    </div>
+  </div>
+</section>
+{% endblock %}

@@ -1,0 +1,65 @@
+{% extends "base.html" %}
+{% block page_intro %}
+<p class="intro">შეაფასეთ, რამდენად მოსალოდნელია ერთი აბონენტის წასვლა. ლოგისტიკური რეგრესიის მოდელი ხუთ მახასიათებელს იყენებს და ალბათობას პროცენტულად აბრუნებს.</p>
+{% endblock %}
+{% block content %}
+<div class="columns prediction-layout">
+  <form class="panel form-grid" action="{{ url_for('predict', _anchor='prediction-feedback') }}" method="post" novalidate aria-labelledby="profile-heading"{% if errors %} id="prediction-feedback"{% endif %}>
+    <div class="form-heading">
+      <h2 id="profile-heading">აბონენტის პროფილი</h2>
+      <p class="panel-help">ფორმაში მაგალითია მოცემული. გაუშვით ეს მაგალითი ან შეცვალეთ მონაცემები და შეადარეთ შედეგი.</p>
+    </div>
+    {% for field, label in fields.items() %}
+    <div class="field">
+      <label for="{{ field }}">{{ label }}</label>
+      {% set description = field ~ ('-error' if field in errors else '-hint') %}
+      {% if field in categories %}
+      <select name="{{ field }}" id="{{ field }}" required{% if field in errors %} aria-invalid="true" aria-describedby="{{ description }}"{% endif %}>
+        <option value="">აირჩიეთ</option>
+        {% for option in categories[field] %}
+        <option value="{{ option }}"{% if values[field] == option %} selected{% endif %}>{{ options[option] }}</option>
+        {% endfor %}
+      </select>
+      {% else %}
+      {% set tenure = field == 'tenure' %}
+      <input name="{{ field }}" id="{{ field }}" type="number" value="{{ values[field] }}" min="{{ 0 if tenure else 18.25 }}" max="{{ 72 if tenure else 118.75 }}" step="{{ '1' if tenure else 'any' }}" required aria-describedby="{{ description }}"{% if field in errors %} aria-invalid="true"{% endif %}>
+      {% if field not in errors %}<small id="{{ description }}">{{ '0–72 (მთელი რიცხვი)' if tenure else '$18.25–$118.75' }}</small>{% endif %}
+      {% endif %}
+      {% if field in errors %}<small id="{{ description }}" class="error">{{ errors[field] }}</small>{% endif %}
+    </div>
+    {% endfor %}
+    <div class="form-action"><button type="submit">ალბათობის გამოთვლა</button></div>
+  </form>
+
+  <section class="panel result" aria-labelledby="result-heading"{% if not errors %} id="prediction-feedback"{% endif %}>
+    <h2 id="result-heading">მოდელის შეფასება</h2>
+    {% if probability is not none %}
+    <p class="result-caption">სერვისის დატოვების ალბათობა</p>
+    <div class="probability" data-probability="{{ probability }}">{{ '%.2f%%'|format(probability * 100) }}</div>
+    <div class="probability-scale" style="--threshold-position: {{ '%.0f%%'|format(threshold * 100) }}">
+      <meter min="0" max="1" value="{{ probability }}" aria-label="გადინების ალბათობა"></meter>
+      <span class="cutoff-mark" aria-hidden="true"></span>
+      <div class="probability-labels" aria-hidden="true"><span>0%</span><span>ზღვარი {{ '%.0f%%'|format(threshold * 100) }}</span><span>100%</span></div>
+    </div>
+    <p class="prediction-label"><strong>პროგნოზი:</strong> აბონენტი სავარაუდოდ {{ 'წავა' if probability >= threshold else 'დარჩება' }}.</p>
+    <p class="panel-help">ეს არის მოდელის შეფასება მოცემული პროფილისთვის. გამოიყენეთ როგორც სიგნალი დამატებითი განხილვისთვის.</p>
+    {% elif errors %}
+    <p role="alert">გამოთვლისთვის შეასწორეთ მონიშნული ველები.</p>
+    {% else %}
+    <p>გამოთვლის შემდეგ აქ ნახავთ გადინების ალბათობასა და პროგნოზირებულ შედეგს.</p>
+    {% endif %}
+    <dl class="values threshold-key">
+      <div><dt>{{ '%.0f%%'|format(threshold * 100) }} და მეტი</dt><dd>სავარაუდოდ წავა</dd></div>
+      <div><dt>{{ '%.0f%%'|format(threshold * 100) }}-ზე ნაკლები</dt><dd>სავარაუდოდ დარჩება</dd></div>
+    </dl>
+  </section>
+</div>
+
+<section class="method-strip" aria-labelledby="predict-method">
+  <h2 id="predict-method">როგორ მივიღეთ შეფასება?</h2>
+  <div class="explain-grid">
+    <div><h3>რას სწავლობს მოდელი</h3><p>IBM-ის მონაცემებში თითოეულ ჩანაწერს აქვს შედეგი: აბონენტი დარჩა ან წავიდა. მოდელი სწავლობს, როგორ უკავშირდება ფორმის ხუთი მახასიათებელი ამ შედეგს.</p></div>
+    <div><h3>როგორ სცადოთ</h3><p>გამოთვალეთ საწყისი მაგალითი. შემდეგ შეცვალეთ მხოლოდ კონტრაქტი, მაგალითად თვიურიდან ორწლიანზე, და შეადარეთ ორი პროგნოზი. ეს გაჩვენებთ, როგორ იცვლება მოდელის შეფასება.</p></div>
+  </div>
+</section>
+{% endblock %}

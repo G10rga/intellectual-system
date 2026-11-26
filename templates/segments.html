@@ -1,0 +1,72 @@
+{% extends "base.html" %}
+{% block page_intro %}
+<p class="intro">შეადარეთ, რამდენ ხანს სარგებლობენ სერვისით და რამდენს იხდიან {{ '{:,}'.format(total).replace(',', ' ') }} აბონენტის სამ ჯგუფში. ჯგუფების პროფილები აჩვენებს, რომელ ჯგუფში წავიდა მეტი აბონენტი პროცენტულად.</p>
+{% endblock %}
+{% block content %}
+<div class="columns segments">
+  <section class="panel chart-panel" aria-labelledby="chart-heading">
+    <div class="segment-toolbar">
+      <h2 id="chart-heading">ჯგუფების განაწილება</h2>
+      <div class="segment-controls" role="group" aria-label="დიაგრამის ხედი" data-interactive hidden>
+        <button type="button" class="secondary" data-mode="2d" aria-pressed="true">2D</button>
+        <button type="button" class="secondary" data-mode="3d" aria-pressed="false">3D</button>
+      </div>
+    </div>
+    <p class="panel-help">აირჩიეთ ერთი ჯგუფი მისი წერტილების სანახავად. 2D ხედი ადარებს ხანგრძლივობასა და გადასახადს. 3D ხედში სიმაღლე აბონენტების რაოდენობას აჩვენებს.</p>
+    <div class="segment-controls segment-filters" role="group" aria-label="ჯგუფის ფილტრი" data-interactive hidden>
+      <button type="button" class="secondary" data-segment="all" aria-pressed="true">ყველა</button>
+      {% for row in profiles %}
+      <button type="button" class="secondary" data-segment="{{ row.Segment }}" aria-pressed="false">
+        <span class="dot dot-{{ row.Segment }}" aria-hidden="true"></span> ჯგუფი {{ row.Segment }}
+      </button>
+      {% endfor %}
+    </div>
+    <noscript><p>ინტერაქტიული დიაგრამისთვის საჭიროა JavaScript. ჯგუფების მონაცემები მოცემულია პროფილებში.</p></noscript>
+    <div data-interactive hidden>
+      <p id="segment-units" class="chart-units">თვიური გადასახადი ($)</p>
+      <svg id="segment-chart" aria-hidden="true"></svg>
+      <p id="segment-x-axis" class="chart-axis">მომსახურების ხანგრძლივობა (თვე)</p>
+      <div id="segment-rotation" class="segment-controls" role="group" aria-label="3D ხედის მართვა" hidden>
+        <div class="segment-controls segment-orbit" role="group" aria-label="ხედვის კუთხე">
+          <button type="button" class="secondary" data-rotate="-1" aria-label="მოაბრუნეთ მარცხნივ">←</button>
+          <button type="button" class="secondary" data-rotate="1" aria-label="მოაბრუნეთ მარჯვნივ">→</button>
+          <button type="button" class="secondary" data-tilt="1" aria-label="შეხედეთ უფრო ზემოდან">↑</button>
+          <button type="button" class="secondary" data-tilt="-1" aria-label="შეხედეთ უფრო ქვემოდან">↓</button>
+        </div>
+        <div class="segment-controls segment-zoom" role="group" aria-label="3D ხედის მასშტაბი">
+          <button type="button" class="secondary" data-zoom="-1" aria-label="მასშტაბის შემცირება" disabled>−</button>
+          <span id="segment-zoom-level" role="status">100%</span>
+          <button type="button" class="secondary" data-zoom="1" aria-label="მასშტაბის გაზრდა">+</button>
+        </div>
+        <button type="button" class="secondary" data-rotate="reset">საწყისი ხედი</button>
+      </div>
+      <p id="segment-detail" class="segment-detail" aria-live="polite"></p>
+      <p id="segment-guide" class="meta">რგოლის ზომა მსგავსი პროფილის აბონენტების რაოდენობას აჩვენებს. ჯვარი ჯგუფის ცენტრია. შეეხეთ წერტილს დეტალებისთვის.</p>
+    </div>
+  </section>
+  <section class="panel segment-profile-panel" aria-labelledby="profiles">
+    <h2 id="profiles">ჯგუფების პროფილები</h2>
+    <p class="panel-help">ყველაზე მაღალი ისტორიული გადინება ჯგუფს {{ highest_churn.Segment }} აქვს ({{ '%.1f%%'|format(highest_churn['Churn rate'] * 100) }}).</p>
+    <dl class="profiles">
+    {% for row in profiles %}
+      <div class="profile" data-profile="{{ row.Segment }}">
+        <dt><span class="dot dot-{{ row.Segment }}" aria-hidden="true"></span> ჯგუფი {{ row.Segment }} <span>{{ '{:,}'.format(row.Customers).replace(',', ' ') }} აბონენტი</span></dt>
+        <dd>{{ '%.1f'|format(row.tenure) }} თვე · ${{ '%.2f'|format(row.MonthlyCharges) }} თვეში</dd>
+        <dd class="churn-label"><span>ისტორიული გადინება</span><strong>{{ '%.1f%%'|format(row['Churn rate'] * 100) }}</strong></dd>
+        <dd><meter class="segment-meter dot-{{ row.Segment }}" min="0" max="1" value="{{ row['Churn rate'] }}" aria-label="ჯგუფი {{ row.Segment }}, ისტორიული გადინება"></meter></dd>
+      </div>
+    {% endfor %}
+    </dl>
+    <p class="meta">ხანგრძლივობა და გადასახადი ჯგუფის ცენტრს აღწერს. გადინება ჯგუფების შექმნის შემდეგ დაითვალა.</p>
+  </section>
+</div>
+<section class="method-strip" aria-labelledby="segment-method">
+  <h2 id="segment-method">რას გვეუბნება დაჯგუფება?</h2>
+  <div class="explain-grid">
+    <div><h3>როგორ იქმნება სამი ჯგუფი</h3><p>K-Means ანგარიშობს მსგავსებას მომსახურების ხანგრძლივობითა და თვიური გადასახადით. დავალებაში მითითებულია სამი ჯგუფი. ცენტრი გვიჩვენებს ჯგუფისთვის ტიპურ ხანგრძლივობასა და გადასახადს.</p></div>
+    <div><h3>როგორ გამოვიყენოთ ჯგუფები</h3><p>ისტორიული გადინება ჯგუფების შედარებაში გვეხმარება. კონკრეტული აბონენტის შესაფასებლად გამოიყენეთ <a href="{{ url_for('predict') }}">გადინების პროგნოზი</a>.</p></div>
+  </div>
+</section>
+<script id="segment-data" type="application/json">{{ {'profiles': profiles, 'bins': bins}|tojson }}</script>
+<script src="{{ url_for('static', filename='segments.js') }}" defer></script>
+{% endblock %}
